@@ -45,12 +45,12 @@ static char *palette_cache_path(void)
     RGB bg = ARGS.STATIC_BG ? *ARGS.STATIC_BG : (RGB){0};
     RGB fg = ARGS.STATIC_FG ? *ARGS.STATIC_FG : (RGB){0};
     snprintf(options, sizeof(options),
-             "v2/%s/comfort=%u/dlc=%d%u%u/neon=%u/invert=%u/sort=%u/contrast=%u/dominant=%u/gray=%a/darken=%a/brighten=%a/theme=%d/override=%u/bg=%d:%02x%02x%02x/fg=%d:%02x%02x%02x",
+             "v2/%s/comfort=%u/dlc=%d%u%u/neon=%u/invert=%u/sort=%u/contrast=%u/dominant=%u/gray=%a/darken=%a/brighten=%a/theme=%d/override=%u/alpha=%a/bg=%d:%02x%02x%02x/fg=%d:%02x%02x%02x",
              VERSION, ARGS.COMFORT_MODE, dark, ARGS.LIGHT_MODE, ARGS.COLOR_MODE,
              ARGS.NEON_MODE, ARGS.INVERT, ARGS.SKIP_LUMINANCE_SORTING,
              ARGS.COMFORT_MODE ? 0 : ARGS.CHECK_CONTRAST, ARGS.DOMINANT_BACKGROUND,
              (double)ARGS.GRAY_SCALE, (double)ARGS.DARKNESS_OFFSET, (double)ARGS.BRIGHTNESS_OFFSET,
-             ARGS.THEME != NULL, ARGS.OVERRIDE_COLORS,
+             ARGS.THEME != NULL, ARGS.OVERRIDE_COLORS, ARGS.OVERRIDE_ALPHA,
              ARGS.STATIC_BG != NULL, bg.R, bg.G, bg.B, ARGS.STATIC_FG != NULL, fg.R, fg.G, fg.B);
     uint64_t arguments = cache_hash(UINT64_C(14695981039346656037), options, strlen(options));
     char folder[80], filename[32];
@@ -79,6 +79,11 @@ static int palette_cache_read(const char *path, PALETTE *pal)
         ok = fscanf(f, "%u %u %u", &r, &g, &b) == 3 && r <= 255 && g <= 255 && b <= 255;
         if (ok) *(i < 16 ? &candidate.colors[i] : &special[i-16]) = (RGB){r,g,b};
     }
+    float alpha;
+    if (fscanf(f, "%f", &alpha) == 1) {
+	    ok = ok && alpha >= 0.0f && alpha <= 1.0f;
+    } else alpha = 1.0f;
+    if (ok) candidate.alpha = alpha;
     int ch;
     do { ch = fgetc(f); } while (ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t');
     ok = ok && ch == EOF && !ferror(f);
@@ -112,6 +117,7 @@ static void palette_cache_write(const char *path, const PALETTE *pal)
         RGB c = i < 16 ? pal->colors[i] : comfort_special[i-16];
         if (fprintf(f, "%u %u %u\n", c.R, c.G, c.B) < 0) ok = 0;
     }
+    if (fprintf(f, "%f\n", pal->alpha) < 0) ok = 0;
     if (fclose(f)) ok = 0;
     if (ok && rename(temporary, path)) ok = 0;
     if (!ok) unlink(temporary);

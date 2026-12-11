@@ -156,6 +156,9 @@ foreground='%%foreground%%'
 # Path
 wallpaper_path='%%wallpaper%%'
 
+# Alpha
+background_opacity=%%alpha.percent%%
+
 # Colors
 color0='%%color0.hex%%'
 color1='%%color1.hex%%'
@@ -188,10 +191,12 @@ color15butRGB='%%color15.rgb%%'
 | `selection_background` | Selection fill, same as `accent`; comfort mode only | `%%selection_background%%` |
 | `selection_foreground` | Text on `selection_background`; comfort mode only | `%%selection_foreground%%` |
 | `cursor_text` | Text inside the `cursor` block; comfort mode only | `%%cursor_text%%` |
+| `alpha` | Opacity, for window backgrounds |
 
-All color variables, including the comfort-mode variables, support the formats,
-alpha modifier and operations below. `wallpaper` is a string, not a color.
-Color values omit `#`; add it in the template when required. For example:
+All color variables, including the comfort-mode variables, support the formats
+, alpha modifier, and operations below. `wallpaper` is a string, not a color.
+`alpha` is numerical and supports the four main formats, but nothing else. Color
+values omit `#`; add it in the template when required. For example:
 
 ```text
 selection_background #%%selection_background.hex%%
@@ -202,18 +207,20 @@ accent_rgba = %%accent.rgb alpha=0.8%%
 accent_inverted = #%%accent.invert().hex%%
 ```
 
-After the color keyword, you can specify the format: hex, rgb, or a single rgb channel.
-By default, the template output is in hex.
+After the color keyword, you can specify the format: hex, rgb, percent, norm, 
+or a single rgb channel. By default, the template output is in hex.
 
 ### Available color template formats:
 
-| Type | Input      | Output  |
-| ---- | ---------- | ------- |
-| hex  | color0.hex | 000000  |
-| rgb  | color0.rgb | 0, 0, 0 |
-| r    | color0.r   | 0       |
-| g    | color0.g   | 0       |
-| b    | color0.b   | 0       |
+| Type    | Input          | Output        |
+| ------- | -------------- | ------------- |
+| hex     | color0.hex     | ffffff        |
+| rgb     | color0.rgb     | 255, 255, 255 |
+| norm    | color0.norm    | 1.0, 1.0, 1.0 |
+| percent | color0.percent | 99, 99, 99    |
+| r       | color0.r       | 255           |
+| g       | color0.g       | 255           |
+| b       | color0.b       | 255           |
 
 ### Additional variables accepted by templates
 
@@ -224,7 +231,11 @@ For now these variables are available:
 | -------- | ---------------------- | ---------------------------- |
 | alpha    | Set transparency value | `%% color1.hex alpha=0.5 %%` |
 
-`alpha` is ignored for single rgb channels.
+`alpha` is ignored for single rgb channels. Note that this additional variable
+is distinct from the template variable of the same name; the template variable
+is for automatically changing window background transparency according to your
+theme, whereas the additional variable is for use in templates where you want
+certain colours to have the same opacity *regardless* of the current theme.
 
 ### Color operations and filters
 
@@ -312,6 +323,9 @@ For example:
 ```sh
 hellwal -t gruvbox.hellwal --theme-folder ~/dotfiles/configs/hellwal/themes
 ```
+
+When applying a theme, you can override any alpha value it provides by using the
+`--alpha` (or `-a`) flag and passing percentage.
 
 ### Replace selected theme colors with image colors
 

@@ -1,6 +1,6 @@
 {
-    "wallpaper": "%%wallpaper%%", 
-    "alpha": "100",
+    "wallpaper": "%%wallpaper%%",
+    "alpha": "%%alpha.percent%%",
 
     "special": {
         "background": "#%%background%%",

@@ -176,10 +176,11 @@ typedef struct
 
 /* PALETTE
  *
- * stores all RGB colors */
+ * stores all RGB colors and an alpha value */
 typedef struct
 {
     RGB colors[PALETTE_SIZE];
+    float alpha;
 } PALETTE;
 
 /* TEMPLATE
@@ -193,8 +194,15 @@ typedef struct
 } TEMPLATE;
 
 /* COLOR_TYPES - helps to manage colors within the code */
-enum COLOR_TYPES { HEX_t, RGB_t, R_t, G_t, B_t };
-
+enum COLOR_TYPES {
+	HEX_t,
+	RGB_t,
+	PERCENT_t,
+	NORM_t,
+	R_t,
+	G_t,
+	B_t,
+};
 /***
  * GLOBAL VARIABLES
  ***/
@@ -249,6 +257,7 @@ struct {
      * or (in case was not found) path to file */
     char *THEME;
     uint16_t OVERRIDE_COLORS;
+    float OVERRIDE_ALPHA;
 
     /* folder that contains static themes */
     char *THEME_FOLDER;
@@ -309,6 +318,7 @@ struct {
     .JSON = 0,
     .THEME = NULL,
     .THEME_FOLDER = NULL,
+    .OVERRIDE_ALPHA = -1.0f,
     .RANDOM = 0,
     .DEBUG = 0,
     .SCRIPT = NULL,
@@ -328,7 +338,7 @@ struct {
 char *JSON_TEMPLATE = 
 "{\n"
 "  \"wallpaper\": \"%% wallpaper %%\",\n"
-"  \"alpha\": \"100\",\n"
+"  \"alpha\": \"%% alpha %%\",\n"
 "  \"special\": {\n"
 "    \"background\": \"#%% background %%\",\n"
 "    \"foreground\": \"#%% foreground %%\",\n"
@@ -467,6 +477,7 @@ void hellwal_usage(const char *name)
     printf("  -o, --output             <dir>     Set output folder for generated templates\n");
     printf("  -t, --theme              <file>    Set theme file or name\n");
     printf("  --override-colors        <list>    Replace selected theme slots with image colors\n");
+    printf("  -a, --alpha              <value>   Override default alpha value\n");
     printf("  -k, --theme-folder       <dir>     Set folder containing themes\n");
     printf("  -g, --gray-scale         <value>   Apply grayscale filter   (0-1) (float)\n");
     printf("  -n, --dark-offset        <value>   Adjust darkness offset   (0-1) (float)\n");
@@ -687,6 +698,18 @@ int set_args(int argc, char *argv[])
             }
             else
                 argc = -1;
+        }
+        else if ((strcmp(argv[i], "--alpha") == 0 || strcmp(argv[i], "-a") == 0))
+        {
+            if (i + 1 < argc)
+            {
+	            char *end;
+	            int num = strtol(argv[++i], &end, 10);
+	            if (*end == '\0' && num <= 100 && num >= 0)
+		            ARGS.OVERRIDE_ALPHA = strtol(argv[i], NULL, 10) / 100.0F;
+	            else
+		            warn("Alpha value must be an integer between 0 and 100! Skipping argument.");
+            }
         }
         else if ((strcmp(argv[i], "--gray-scale") == 0 || strcmp(argv[i], "-g") == 0))
         {
@@ -1423,6 +1446,8 @@ void apply_addtional_arguments(PALETTE *p)
     if (!ARGS.THEME)
         prepare_image_palette(p);
 
+    if (ARGS.OVERRIDE_ALPHA != -1.0f) p->alpha = ARGS.OVERRIDE_ALPHA;
+
     /* Handle dark/light or color mode */
     if (!ARGS.THEME && (ARGS.LIGHT_MODE == 0 && ARGS.COLOR_MODE == 0 && ARGS.DARK_MODE == 0))
         ARGS.DARK_MODE = 1;
@@ -1671,34 +1696,57 @@ void print_palette(PALETTE pal)
 /* 
  * Write color palette to buffer, hex or rgb by setting up type
  */
-char *palette_color(PALETTE pal, unsigned c, enum COLOR_TYPES type)
+char *palette_color(PALETTE pal, unsigned c_idx, enum COLOR_TYPES type)
 {
-    if (c > PALETTE_SIZE - 1)
+    if (c_idx > PALETTE_SIZE - 1)
         return NULL;
 
-    char *hex_fmt = "%02x%02x%02x";
-    char *rgb_fmt = "%d, %d, %d";
+    RGB color = pal.colors[c_idx];
     char *buffer = (char*)malloc(64);
 
     switch (type) {
     case HEX_t:
-        sprintf(buffer, hex_fmt, pal.colors[c].R, pal.colors[c].G, pal.colors[c].B);
+        sprintf(buffer, "%02x%02x%02x", color.R, color.G, color.B);
         break;
     case RGB_t:
-        sprintf(buffer, rgb_fmt, pal.colors[c].R, pal.colors[c].G, pal.colors[c].B);
+        sprintf(buffer, "%d, %d, %d", color.R, color.G, color.B);
         break;
+    case PERCENT_t:
+	    sprintf(buffer, "%d, %d, %d", color.R*100/255, color.G*100/255, color.B*100/255);
+	    break;
+    case NORM_t:
+	    sprintf(buffer, "%.3f, %.3f, %.3f", color.R/255.0, color.G/255.0, color.B/255.0);
+	    break;
     case R_t:
-        sprintf(buffer, "%d", pal.colors[c].R);
+        sprintf(buffer, "%d", color.R);
         break;
     case G_t:
-        sprintf(buffer, "%d", pal.colors[c].G);
+        sprintf(buffer, "%d", color.G);
         break;
     case B_t:
-        sprintf(buffer, "%d", pal.colors[c].B);
+        sprintf(buffer, "%d", color.B);
         break;
     }
 
     return buffer;
+}
+
+char *palette_alpha(float alpha, enum COLOR_TYPES type)
+{
+	char *buffer = (char *)malloc(8);
+	switch (type) {
+	case HEX_t:     sprintf(buffer, "%02x", (int)(alpha*255)); break;
+	case RGB_t:     sprintf(buffer, "%d",   (int)(alpha*255)); break;
+	case PERCENT_t: sprintf(buffer, "%d",   (int)(alpha*100)); break;
+	case NORM_t:    sprintf(buffer, "%.3f", alpha);            break;
+	case R_t:
+	case G_t:
+	case B_t:
+		return NULL;
+		break;
+	}
+
+	return buffer;
 }
 
 /* print gray-scale palettes */
@@ -1816,6 +1864,12 @@ void set_term_colors(PALETTE pal)
 
         const char *fmt_s = "\033]%d;#%s\033\\";
         const char *fmt_p = "\033]4;%d;#%s\033\\";
+        /* most terminals don't support setting bg alpha w/ a control sequence,
+         * or at least neither use these nor document the one they use; Foot has
+         * adopted URXVT's; Terminology also has a sequence for this, but other
+         * terminals interpret it as plain text and echo it, so it's omitted. */
+        const char *fmt_a_wezterm = "\033]11;rgba:%02x/%02x/%02x/%02x\033\\";
+        const char *fmt_a_urxvt   = "\033]11;[%d]#%s\033\\";
 
         /* Create the sequences */
         for (unsigned i = 0; i < PALETTE_SIZE; i++)
@@ -1837,6 +1891,11 @@ void set_term_colors(PALETTE pal)
         offset += snprintf(buffer + offset, sizeof(buffer) - offset, fmt_s, 11, bg_color);
         offset += snprintf(buffer + offset, sizeof(buffer) - offset, fmt_s, 12, cursor_color);
         offset += snprintf(buffer + offset, sizeof(buffer) - offset, fmt_s, 708, border_color);
+
+        /* Turns URXVT pink, so it has to be written before fmt_a_urxvt */
+        offset += snprintf(buffer + offset, sizeof(buffer) - offset, fmt_a_wezterm,
+                           pal.colors[0].R, pal.colors[0].G, pal.colors[0].B, (int)(pal.alpha*255));
+        offset += snprintf(buffer + offset, sizeof(buffer) - offset, fmt_a_urxvt, (int)(pal.alpha*100), bg_color);
 
         /* Broadcast the sequences to all terminal devices */
         glob_t globbuf;
@@ -1898,7 +1957,7 @@ char *process_addtional_variables(char *color, char *right_token, enum COLOR_TYP
 
 char *process_variable_alpha(char *color, char *value, enum COLOR_TYPES type)
 {
-    if ((type != HEX_t && type != RGB_t) || !is_between_01_float(value))
+    if (type == R_t || type == G_t || type == B_t || !is_between_01_float(value))
         return color;
 
     const float alpha_value = strtod(value, NULL);
@@ -2013,8 +2072,9 @@ void process_templating(PALETTE pal)
 
 enum COLOR_TYPES parse_color_type(const char *str)
 {
-    if (!strcmp(str, "rgb"))
-        return RGB_t;
+    if (!strcmp(str, "rgb")) return RGB_t;
+    if (!strcmp(str, "percent")) return PERCENT_t;
+    if (!strcmp(str, "norm")) return NORM_t;
 
     switch (str[0]) {
     case 'r': return R_t;
@@ -2022,6 +2082,14 @@ enum COLOR_TYPES parse_color_type(const char *str)
     case 'b': return B_t;
     }
 
+    return HEX_t;
+}
+
+enum COLOR_TYPES parse_alpha_type(const char *str)
+{
+    if (!strcmp(str, "rgb")) return RGB_t;
+    if (!strcmp(str, "percent")) return PERCENT_t;
+    if (!strcmp(str, "norm")) return NORM_t;
     return HEX_t;
 }
 
@@ -2135,11 +2203,26 @@ static char *template_color_expression(const char *expression, PALETTE pal)
 {
     const char *p = expression;
     char name[32];
+    enum COLOR_TYPES type = HEX_t;
+
     if (!template_identifier(&p, name, sizeof(name))) return NULL;
     int index = -1;
     if (!strcmp(name, "background")) index = 0;
     else if (!strcmp(name, "foreground") || !strcmp(name, "cursor") || !strcmp(name, "border"))
         index = PALETTE_SIZE - 1;
+    else if (!strcmp(name, "alpha")) {
+	    char *result = malloc(8);
+	    template_skip_spaces(&p);
+	    if (*p) return NULL; /* %% alpha %% takes no variables, operations, or filters */
+
+	    if (!*name || !strcmp(name, "hex")) snprintf(result, 8, "%02x", (int)(pal.alpha*255));
+	    else if (!strcmp(name, "rgb")) snprintf(result, 8, "%d", (int)(pal.alpha*255));
+	    else if (!strcmp(name, "norm")) snprintf(result, 8, "%.3f", pal.alpha);
+	    else if (!strcmp(name, "percent")) snprintf(result, 8, "%d", (int)(pal.alpha*100));
+	    else return NULL;
+	    printf("name: %s", name);
+	    return result;
+    }
     else
     {
         for (int i = 0; i < PALETTE_SIZE; i++)
@@ -2153,7 +2236,6 @@ static char *template_color_expression(const char *expression, PALETTE pal)
     if (index != -1) source = pal.colors[index];
     else if (!comfort_resolve(name, &source)) return NULL;
     TEMPLATE_HSL color = template_channels_to_hsl(source.R / 255.0, source.G / 255.0, source.B / 255.0);
-    enum COLOR_TYPES type = HEX_t;
     int operations = 0;
     while (*p == '.')
     {
@@ -2163,6 +2245,8 @@ static char *template_color_expression(const char *expression, PALETTE pal)
         {
             if (!strcmp(name, "hex")) type = HEX_t;
             else if (!strcmp(name, "rgb")) type = RGB_t;
+            else if (!strcmp(name, "percent")) type = PERCENT_t;
+            else if (!strcmp(name, "norm")) type = NORM_t;
             else if (!strcmp(name, "r")) type = R_t;
             else if (!strcmp(name, "g")) type = G_t;
             else if (!strcmp(name, "b")) type = B_t;
@@ -2235,6 +2319,7 @@ static char *template_color_expression(const char *expression, PALETTE pal)
                (uint8_t)lround(channels[2] * 255)};
     char *result = malloc(64);
     if (!result) err("Failed to allocate template color");
+    size_t len;
     switch (type)
     {
         case HEX_t:
@@ -2242,13 +2327,17 @@ static char *template_color_expression(const char *expression, PALETTE pal)
             if (alpha >= 0) snprintf(result + 6, 58, "%02x", (unsigned)(alpha * 255));
             break;
         case RGB_t:
-            snprintf(result, 64, "%u, %u, %u", rgb.R, rgb.G, rgb.B);
-            if (alpha >= 0)
-            {
-                size_t len = strlen(result);
-                snprintf(result + len, 64 - len, ", %f", alpha);
-            }
+	        len = snprintf(result, 64, "%u, %u, %u", rgb.R, rgb.G, rgb.B);
+            if (alpha >= 0) snprintf(result + len, 64 - len, ", %f", alpha);
             break;
+        case PERCENT_t:
+	        len = snprintf(result, 64, "%u, %u, %u", rgb.R*100/255, rgb.G*100/255, rgb.B*100/255);
+	        if (alpha >= 0) snprintf(result + len, 64 - len, ", %f", alpha);
+	        break;
+        case NORM_t:
+	        len = snprintf(result, 64, "%f, %f, %f", rgb.R/255.0, rgb.G/255.0, rgb.B/255.0);
+	        if (alpha >= 0) snprintf(result + len, 64 - len, ", %f", alpha);
+	        break;
         case R_t: snprintf(result, 64, "%u", rgb.R); break;
         case G_t: snprintf(result, 64, "%u", rgb.G); break;
         case B_t: snprintf(result, 64, "%u", rgb.B); break;
@@ -2559,6 +2648,11 @@ void process_template(TEMPLATE *t, PALETTE pal)
                                 type = parse_color_type(right);
                                 var_arg = palette_color(pal, 0, type);
                             }
+                            else if (!strcmp(left, "alpha"))
+                            {
+	                            type = parse_alpha_type(right);
+	                            var_arg = palette_alpha(pal.alpha, type);
+                            }
 
                             free(left);
                             free(right);
@@ -2581,6 +2675,8 @@ void process_template(TEMPLATE *t, PALETTE pal)
                             var_arg = palette_color(pal, PALETTE_SIZE - 1, HEX_t);
                         else if (!strcmp(delim_buf, "background"))
                             var_arg = palette_color(pal, 0, HEX_t);
+                        else if (!strcmp(delim_buf, "alpha"))
+	                        var_arg = palette_alpha(pal.alpha, HEX_t);
                         else
                         {
                             /* '.' was not found, try to find color, put hex by default on it */
@@ -2832,6 +2928,8 @@ int process_theme(char *t, PALETTE *pal)
     if (p == NULL) 
         err("Failed to create parser");
 
+    pal->alpha = 1.0f;
+
     while (!hell_parser_eof(p))
     {
         char ch;
@@ -2872,6 +2970,15 @@ int process_theme(char *t, PALETTE *pal)
                                 processed_colors++;
                             }
                         }
+                        else if (strcmp(variable, "alpha") == 0)
+                        {
+	                        char *tail;
+	                        float alpha = strtol(value, &tail, 10) / 100.0;
+	                        if (tail > value && alpha <= 1.0f && alpha >= 0.0f)
+		                        pal->alpha = alpha;
+	                        else
+		                        processed_colors = -1;
+                        }
                         free(variable);
                         free(value);
                     }
@@ -2898,7 +3005,7 @@ PALETTE process_themeing(char *theme)
     if (t!=NULL)
     {
         if (!process_theme(t, &pal))
-            err("Not enough colors were specified in color palette: %s", theme);
+            err("Missing color or bad expression in color palette: %s", theme);
         free(t);
     }
     else

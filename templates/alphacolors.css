@@ -2,7 +2,7 @@
 :root {
     --wallpaper: url("%%wallpaper%%");
 
-    --background: #%%background%%;
+    --background: rgba(%%background.rgb%%, %%alpha.norm%%);
     --foreground: #%%foreground%%;
     --cursor: #%%cursor%%;
     --border: #%%border%%;

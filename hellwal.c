@@ -1569,7 +1569,7 @@ void palette_handle_neon_mode(PALETTE *p)
 
 PALETTE gen_palette(IMG *img)
 {
-    PALETTE palette;
+	PALETTE palette = {.alpha = 1.0f};
     size_t total_pixels = img->size / 3;
     RGB *all_colors = (RGB *)img->pixels;
     int num_colors = 0;

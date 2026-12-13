@@ -338,7 +338,7 @@ struct {
 char *JSON_TEMPLATE = 
 "{\n"
 "  \"wallpaper\": \"%% wallpaper %%\",\n"
-"  \"alpha\": \"%% alpha %%\",\n"
+"  \"alpha\": \"%% alpha.percent %%\",\n"
 "  \"special\": {\n"
 "    \"background\": \"#%% background %%\",\n"
 "    \"foreground\": \"#%% foreground %%\",\n"
@@ -557,7 +557,7 @@ int set_args(int argc, char *argv[])
         else if ((strcmp(argv[i], "--image") == 0 || strcmp(argv[i], "-i") == 0))
         {
             if (i + 1 < argc)
-                ARGS.IMAGE = argv[++i];
+	            ARGS.IMAGE = realpath(argv[++i], NULL);
             else {
                 argc = -1;
             }

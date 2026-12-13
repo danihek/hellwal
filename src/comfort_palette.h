@@ -20,7 +20,7 @@ static PALETTE comfort_image_palette(void)
     if (image_chroma < .00001) comfort_tonal_variants = 1;
     NA_LAB colors[6], bg;
     na_representatives(&ex, colors, &bg, &comfort_accent_seed, ARGS.DOMINANT_BACKGROUND, !ARGS.SKIP_LUMINANCE_SORTING);
-    PALETTE p = {0};
+    PALETTE p = {.alpha = 1.0f};
     bg = na_cap(bg, .03); bg.L = .24;
     p.colors[0] = na_to_rgb(bg);
     for (int i = 0; i < 6; i++) {
@@ -187,7 +187,7 @@ static void comfort_json_string(const char *s)
 static void comfort_json(PALETTE p)
 {
     printf("{\n  \"wallpaper\": "); comfort_json_string(ARGS.IMAGE);
-    printf(",\n  \"alpha\": \"100\",\n  \"special\": {\n");
+    printf(",\n  \"alpha\": \"%ld\",\n  \"special\": {\n", lroundf(p.alpha * 100));
     const char *aliases[] = {"background", "foreground", "cursor", "border"};
     for (int i = 0; i < 9; i++) {
         RGB c = i < 4 ? p.colors[i == 0 ? 0 : 15] : comfort_special[i-4];

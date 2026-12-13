@@ -14,6 +14,8 @@ static char *palette_cache_path(void)
     if (ARGS.NO_CACHE) return NULL;
     uint64_t identity = UINT64_C(14695981039346656037);
     if (ARGS.IMAGE) {
+        struct stat st;
+        if (stat(ARGS.IMAGE, &st) || !S_ISREG(st.st_mode)) return NULL;
         FILE *f = fopen(ARGS.IMAGE, "rb");
         if (!f) return NULL;
         unsigned char buffer[16384]; size_t n;
@@ -45,7 +47,7 @@ static char *palette_cache_path(void)
     RGB bg = ARGS.STATIC_BG ? *ARGS.STATIC_BG : (RGB){0};
     RGB fg = ARGS.STATIC_FG ? *ARGS.STATIC_FG : (RGB){0};
     snprintf(options, sizeof(options),
-             "v2/%s/comfort=%u/dlc=%d%u%u/neon=%u/invert=%u/sort=%u/contrast=%u/dominant=%u/gray=%a/darken=%a/brighten=%a/theme=%d/override=%u/alpha=%a/bg=%d:%02x%02x%02x/fg=%d:%02x%02x%02x",
+             "v3/%s/comfort=%u/dlc=%d%u%u/neon=%u/invert=%u/sort=%u/contrast=%u/dominant=%u/gray=%a/darken=%a/brighten=%a/theme=%d/override=%u/alpha=%a/bg=%d:%02x%02x%02x/fg=%d:%02x%02x%02x",
              VERSION, ARGS.COMFORT_MODE, dark, ARGS.LIGHT_MODE, ARGS.COLOR_MODE,
              ARGS.NEON_MODE, ARGS.INVERT, ARGS.SKIP_LUMINANCE_SORTING,
              ARGS.COMFORT_MODE ? 0 : ARGS.CHECK_CONTRAST, ARGS.DOMINANT_BACKGROUND,
